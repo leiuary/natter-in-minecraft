@@ -18,26 +18,42 @@ from functools import wraps
 basedir = os.path.abspath(os.path.dirname(__file__))
 
 # 检查依赖是否安装
-try:
-    from flask import Flask, jsonify, request, render_template, send_from_directory, session, redirect, url_for
-    import psutil
-    from werkzeug.security import generate_password_hash, check_password_hash
-except ImportError:
-    # 尝试从本地 lib 目录导入
-    try:
-        lib_path = os.path.join(os.path.dirname(__file__), 'lib')
-        if lib_path not in sys.path:
-            sys.path.insert(0, lib_path)
-        from flask import Flask, jsonify, request, render_template, send_from_directory, session, redirect, url_for, flash
-        import psutil
-        from werkzeug.security import generate_password_hash, check_password_hash
-    except ImportError:
-        print("依赖未安装，请先运行 setup.py 安装依赖")
-        sys.exit(1)
+# 优先尝试从本地 lib 目录加载依赖
+lib_path = os.path.join(os.path.dirname(__file__), 'lib')
+if os.path.isdir(lib_path) and lib_path not in sys.path:
+    sys.path.insert(0, lib_path)
+
+import importlib.util
+
+# 定义需要的依赖项
+dependencies = ['flask', 'psutil', 'werkzeug', 'waitress']
+missing_deps = []
+
+# 检查每个依赖项是否可以被找到
+for dep in dependencies:
+    spec = importlib.util.find_spec(dep)
+    if spec is None:
+        missing_deps.append(dep)
+
+# 如果有缺失的依赖项，则打印错误并退出
+if missing_deps:
+    print(f"错误：检测到缺失的依赖项: {', '.join(missing_deps)}")
+    print("一个或多个必要的Python包未能加载。")
+    print("请确保您已经通过 'pip install -r requirements.txt' 安装了所有依赖项。")
+    print("如果您使用的是本地依赖包，请确保 'lib' 目录存在且包含所有必需的库。")
+    sys.exit(1)
+
+# 所有依赖都存在，现在可以安全地导入它们
+from flask import Flask, jsonify, request, render_template, send_from_directory, session, redirect, url_for, flash
+import psutil
+from werkzeug.security import generate_password_hash, check_password_hash
+from waitress import serve
 
 # 初始化应用
 app = Flask(__name__)
-app.secret_key = os.urandom(24)
+# 建议在生产环境中设置一个固定的环境变量 SECRET_KEY
+# 这可以防止服务重启后所有用户会话失效
+app.secret_key = os.environ.get('SECRET_KEY') or os.urandom(24)
 app.config['DATABASE'] = os.path.join(basedir, 'natter.db')
 app.config['LOG_DIR'] = os.path.join(basedir, 'logs')
 app.config['LIB_DIR'] = os.path.join(basedir, 'lib')
@@ -230,7 +246,7 @@ def start_connection(conn_id):
                 env=proc_env
             )
             
-            time.sleep(1.0)
+            time.sleep(2.0)
             
             try:
                 p = psutil.Process(parent_process.pid)
@@ -257,7 +273,19 @@ def start_connection(conn_id):
                 logger.error(f"启动命令 '{command_str}' 后未找到预期的 Python 子进程。")
                 if psutil.pid_exists(parent_process.pid):
                     parent_process.terminate()
-                return False, "启动失败：未找到Natter进程。请检查命令和日志。"
+                
+                # 尝试读取日志文件获取错误详情
+                log_content = ""
+                try:
+                    with open(log_file, 'r', encoding='utf-8') as f:
+                        # 读取最多最后10行
+                        log_lines = f.readlines()
+                        log_content = "".join(log_lines[-10:])
+                except Exception as log_e:
+                    log_content = f"无法读取日志文件: {log_e}"
+
+                error_message = f"启动失败：未找到Natter进程。请检查命令和日志。\n\n日志尾部信息:\n{log_content}"
+                return False, error_message
 
     except Exception as e:
         logger.error(f"启动连接过程中出错: {str(e)}")
@@ -326,7 +354,8 @@ def build_command_from_params(params):
         'i': '-i', 'b': '-b', 'm': '-m', 't': '-t', 'p': '-p',
         'target_os': '' # 内部使用，不生成参数
     }
-    command_parts = ['python', 'natter.py']
+    # 使用 sys.executable 确保使用当前运行的 Python 解释器
+    command_parts = [sys.executable, 'natter.py']
     
     for key, value in params.items():
         if not value:
@@ -679,9 +708,11 @@ if __name__ == '__main__':
     autostart_connections()
     
     try:
-        logger.info("启动 Natter Web Admin 服务")
-        # 切换到 :: 并启用调试模式，以帮助诊断启动问题
-        app.run(host='::', port=5000, debug=True)
+        logger.info("使用 Waitress 启动 Natter WebUI 服务")
+        serve(app, host='localhost', port=5000)
+    except NameError:
+        logger.error("服务启动失败: 'serve' 未定义。请确保 waitress 已正确安装并导入。")
+        sys.exit(1)
     except Exception as e:
         logger.error(f"服务启动失败: {str(e)}")
         sys.exit(1)
