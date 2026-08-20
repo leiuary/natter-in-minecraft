@@ -3,59 +3,126 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Natter Web 管理 - 设置</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body>
-    <div class="container mt-5">
-        <div class="row justify-content-center">
-            <div class="col-md-6">
-                <div class="card">
-                    <div class="card-header">
-                        <h4>初始密码设置</h4>
-                    </div>
-                    <div class="card-body">
-                        <p>欢迎！由于这是您第一次运行该应用程序，请设置管理员密码。</p>
-                        <form action="/register" method="post">
-                            <div class="mb-3">
-                                <label for="password" class="form-label">新密码</label>
-                                <input type="password" class="form-control" id="password" name="password" required>
-                            </div>
-                            <div class="mb-3">
-                                <label for="confirm_password" class="form-label">确认密码</label>
-                                <input type="password" class="form-control" id="confirm_password" name="confirm_password" required>
-                            </div>
-                            <button type="submit" class="btn btn-primary">设置密码</button>
-                        </form>
-                        {% with messages = get_flashed_messages(with_categories=true) %}
-                            {% if messages %}
-                                <div class="mt-3">
-                                    {% for category, message in messages %}
-                                        <div class="alert alert-{{ category }}">{{ message }}</div>
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        {% endwith %}
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        const password = document.getElementById('password');
-        const confirm_password = document.getElementById('confirm_password');
-
-        function validatePassword() {
-            if (password.value !== confirm_password.value) {
-                confirm_password.setCustomValidity("两次输入的密码不匹配");
-            } else {
-                confirm_password.setCustomValidity('');
-            }
+    <title>Natter 管理后台 · 初始设置</title>
+    <link rel="icon" href="/favicon.ico" type="image/svg+xml">
+    <link href="/static/vendor/bootstrap-5.3.8.min.css" rel="stylesheet">
+    <link href="/static/vendor/bootstrap-icons-1.13.1.min.css" rel="stylesheet">
+    <style nonce="{{ csp_nonce() }}">
+        :root {
+            --canvas: #eef3f8;
+            --surface: #ffffff;
+            --ink: #10243e;
+            --muted: #607087;
+            --line: #d8e2ee;
+            --primary: #1677ff;
+            --header: #102a43;
+            --radius: 14px;
+            --shadow: 0 24px 70px rgba(16, 42, 67, 0.16);
         }
 
-        password.addEventListener('change', validatePassword);
-        confirm_password.addEventListener('keyup', validatePassword);
+        * { box-sizing: border-box; }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            color: var(--ink);
+            background: var(--canvas);
+            font-family: "Segoe UI Variable", "Microsoft YaHei", "Segoe UI", sans-serif;
+        }
+
+        .setup-card {
+            width: min(560px, 100%);
+            overflow: hidden;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+
+        .setup-header { padding: 30px 34px; color: #fff; background: var(--header); }
+
+        .setup-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 14px;
+            color: #a9cdf8;
+            font-size: 0.78rem;
+            font-weight: 740;
+            letter-spacing: 0.1em;
+        }
+
+        .setup-header h1 { margin: 0; font-size: clamp(1.65rem, 5vw, 2.2rem); font-weight: 750; letter-spacing: -0.03em; }
+        .setup-header p { margin: 10px 0 0; color: #c7d7e8; line-height: 1.65; text-wrap: pretty; }
+        .setup-body { padding: 32px 34px; }
+        .form-label { color: #334a66; font-size: 0.9rem; font-weight: 680; }
+        .form-control { min-height: 48px; border-color: #cbd7e5; border-radius: 9px; }
+        .form-control:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.14); }
+        .btn-primary { min-height: 48px; border-radius: 9px; background: var(--primary); }
+        .password-note { color: var(--muted); font-size: 0.82rem; }
+
+        @media (max-width: 575.98px) {
+            body { padding: 12px; }
+            .setup-header, .setup-body { padding-inline: 24px; }
+        }
+    </style>
+</head>
+<body>
+    <main class="setup-card">
+        <header class="setup-header">
+            <div class="setup-kicker"><i class="bi bi-shield-lock" aria-hidden="true"></i> FIRST RUN</div>
+            <h1>设置管理员密码</h1>
+            <p>这是首次运行。使用一次性初始化令牌创建管理员密码。</p>
+        </header>
+        <div class="setup-body">
+            <form id="register-form" action="/register" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="mb-3">
+                    <label for="username" class="form-label">管理员账号</label>
+                    <input type="text" class="form-control" id="username" name="username" value="admin" autocomplete="username" readonly>
+                </div>
+                <div class="mb-3">
+                    <label for="setup_token" class="form-label">初始化令牌</label>
+                    <input type="password" class="form-control" id="setup_token" name="setup_token" autocomplete="one-time-code" maxlength="256" required aria-describedby="setup-token-note">
+                    <div class="password-note mt-2" id="setup-token-note">使用 NATTER_SETUP_TOKEN 的值；本地未配置时请查看启动日志。</div>
+                </div>
+                <div class="mb-3">
+                    <label for="password" class="form-label">新密码</label>
+                    <input type="password" class="form-control" id="password" name="password" autocomplete="new-password" maxlength="1024" required>
+                </div>
+                <div class="mb-4">
+                    <label for="confirm_password" class="form-label">确认密码</label>
+                    <input type="password" class="form-control" id="confirm_password" name="confirm_password" autocomplete="new-password" maxlength="1024" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">完成设置并进入控制台</button>
+            </form>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="mt-3" aria-live="assertive">
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }} mb-2" role="alert">{{ message }}</div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+        </div>
+    </main>
+
+    <script nonce="{{ csp_nonce() }}">
+        "use strict";
+        const password = document.getElementById("password");
+        const confirmation = document.getElementById("confirm_password");
+
+        function validatePassword() {
+            confirmation.setCustomValidity(password.value === confirmation.value ? "" : "两次输入的密码不一致。");
+        }
+
+        password.addEventListener("input", validatePassword);
+        confirmation.addEventListener("input", validatePassword);
     </script>
 </body>
 </html>

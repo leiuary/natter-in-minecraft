@@ -63,9 +63,9 @@ python3 ./natter/natter.py "${NATTER_ARGS[@]}" > ./natter/natter.log 2>&1 & #输
 NATTER_PID=$!
 echo "Natter 已启动，PID: $NATTER_PID"  
 
-echo "正在启动 Minecraft 服务器..."
+echo "natter 输出见natter文件夹，5秒后启动 Minecraft 服务器..."
+sleep 5
 bash ./$RUN_MINECRAFT # 启动 Minecraft 服务器
 
 echo "Minecraft 服务器已停止。"
 # 脚本结束前，调用清理函数来停止Natter
-

@@ -1,68 +1,221 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
-    <title>Natter 管理后台 - 登录</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Natter 管理后台 · 登录</title>
+    <link rel="icon" href="/favicon.ico" type="image/svg+xml">
+    <link href="/static/vendor/bootstrap-5.3.8.min.css" rel="stylesheet">
+    <link href="/static/vendor/bootstrap-icons-1.13.1.min.css" rel="stylesheet">
+    <style nonce="{{ csp_nonce() }}">
+        :root {
+            --canvas: #eef3f8;
+            --surface: #ffffff;
+            --ink: #10243e;
+            --muted: #607087;
+            --line: #d8e2ee;
+            --primary: #1677ff;
+            --header: #102a43;
+            --radius: 14px;
+            --shadow: 0 24px 70px rgba(16, 42, 67, 0.16);
+        }
+
+        * { box-sizing: border-box; }
+
         body {
+            min-height: 100vh;
+            margin: 0;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            color: var(--ink);
+            background: var(--canvas);
+            font-family: "Segoe UI Variable", "Microsoft YaHei", "Segoe UI", sans-serif;
+        }
+
+        .login-shell {
+            width: min(920px, 100%);
+            min-height: 520px;
+            display: grid;
+            grid-template-columns: 1.05fr 0.95fr;
+            overflow: hidden;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+
+        .brand-panel {
+            position: relative;
+            overflow: hidden;
+            padding: 48px;
             display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            color: #fff;
+            background: var(--header);
+        }
+
+        .brand-panel::after {
+            content: "";
+            position: absolute;
+            right: -9rem;
+            bottom: -9rem;
+            width: 22rem;
+            height: 22rem;
+            border: 4.5rem solid rgba(22, 119, 255, 0.14);
+            border-radius: 50%;
+        }
+
+        .brand-mark,
+        .brand-copy { position: relative; z-index: 1; }
+
+        .brand-mark {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 740;
+            letter-spacing: 0.02em;
+        }
+
+        .brand-copy h1 {
+            margin: 0 0 14px;
+            font-size: clamp(2rem, 5vw, 3.15rem);
+            font-weight: 760;
+            line-height: 1.05;
+            letter-spacing: -0.04em;
+            text-wrap: pretty;
+        }
+
+        .brand-copy p {
+            max-width: 26rem;
+            margin: 0;
+            color: #c7d7e8;
+            line-height: 1.7;
+            text-wrap: pretty;
+        }
+
+        .form-panel {
+            padding: 48px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .form-panel h2 { margin: 0; font-size: 1.65rem; font-weight: 740; }
+        .form-intro { margin: 8px 0 28px; color: var(--muted); }
+        .form-label { color: #334a66; font-size: 0.9rem; font-weight: 680; }
+        .form-control { min-height: 48px; border-color: #cbd7e5; border-radius: 9px; }
+        .form-control:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.14); }
+
+        .btn-primary {
+            min-height: 48px;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
-            height: 100vh;
-            background-color: #f8f9fa;
+            gap: 8px;
+            border-radius: 9px;
+            background: var(--primary);
         }
-        .login-card {
-            width: 100%;
-            max-width: 400px;
-            padding: 2rem;
-            border: none;
-            border-radius: 15px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+
+        #alert-container { min-height: 58px; }
+
+        @media (max-width: 767.98px) {
+            body { padding: 12px; }
+            .login-shell { grid-template-columns: 1fr; min-height: 0; }
+            .brand-panel { min-height: 210px; padding: 28px; }
+            .brand-copy h1 { font-size: 2rem; }
+            .brand-copy p { font-size: 0.9rem; }
+            .form-panel { padding: 30px 24px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
         }
     </style>
 </head>
 <body>
-    <div class="card login-card">
-        <h3 class="text-center mb-4">Natter 管理后台</h3>
-        <form id="login-form">
-            <div class="mb-3">
-                <label for="password" class="form-label">密码</label>
-                <input type="password" class="form-control" id="password" required>
+    <main class="login-shell">
+        <section class="brand-panel" aria-label="产品介绍">
+            <div class="brand-mark"><i class="bi bi-router" aria-hidden="true"></i> NATTER WEB UI</div>
+            <div class="brand-copy">
+                <h1>让连接管理更清晰。</h1>
+                <p>安全地管理 NAT 打洞连接、运行状态与日志，所有操作集中在一个控制台中。</p>
             </div>
-            <button type="submit" class="btn btn-primary w-100">登录</button>
-        </form>
-        <div id="alert-container" class="mt-3"></div>
-    </div>
+        </section>
+        <section class="form-panel" aria-labelledby="login-title">
+            <h2 id="login-title">管理员登录</h2>
+            <p class="form-intro">请输入管理密码继续。</p>
+            <form id="login-form" action="/login" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="mb-3">
+                    <label for="username" class="form-label">管理员账号</label>
+                    <input type="text" class="form-control" id="username" name="username" value="admin" autocomplete="username" readonly>
+                </div>
+                <div class="mb-3">
+                    <label for="password" class="form-label">密码</label>
+                    <input type="password" class="form-control" id="password" name="password" autocomplete="current-password" maxlength="1024" autofocus required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100" id="login-button">
+                    <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> 登录
+                </button>
+            </form>
+            <div id="alert-container" class="pt-3" aria-live="assertive" aria-atomic="true"></div>
+        </section>
+    </main>
 
-    <script>
-        document.getElementById('login-form').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            const password = document.getElementById('password').value;
-            const alertContainer = document.getElementById('alert-container');
-            
+    <script nonce="{{ csp_nonce() }}">
+        "use strict";
+
+        const form = document.getElementById("login-form");
+        const button = document.getElementById("login-button");
+        const alertContainer = document.getElementById("alert-container");
+        const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            if (!form.reportValidity()) return;
+            const originalContent = Array.from(button.childNodes).map(node => node.cloneNode(true));
+            button.disabled = true;
+            button.replaceChildren();
+            const spinner = document.createElement("span");
+            spinner.className = "spinner-border spinner-border-sm";
+            spinner.setAttribute("aria-hidden", "true");
+            button.append(spinner, document.createTextNode("验证中…"));
             try {
-                const response = await fetch('/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: `password=${encodeURIComponent(password)}`
+                const body = new URLSearchParams();
+                body.set("password", document.getElementById("password").value);
+                body.set("csrf_token", csrfToken);
+                const response = await fetch("/login", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+                        "X-CSRF-Token": csrfToken
+                    },
+                    body: body.toString()
                 });
                 const result = await response.json();
-
-                if (result.success) {
-                    window.location.href = '/';
-                } else {
-                    showAlert(result.message || '登录失败', 'danger');
+                if (response.ok && result.success) {
+                    window.location.assign("/");
+                    return;
                 }
+                showAlert(result.message || result.error || "登录失败", response.status === 429 ? "warning" : "danger");
             } catch (error) {
-                showAlert('请求失败，请检查网络连接', 'danger');
+                showAlert("请求失败，请检查服务状态。", "danger");
+            } finally {
+                button.replaceChildren(...originalContent);
+                button.disabled = false;
             }
         });
 
-        function showAlert(message, type) {
-            const alertContainer = document.getElementById('alert-container');
-            alertContainer.innerHTML = `<div class="alert alert-${type}" role="alert">${message}</div>`;
+        function showAlert(message, tone) {
+            alertContainer.replaceChildren();
+            const alert = document.createElement("div");
+            alert.className = `alert alert-${tone}`;
+            alert.role = "alert";
+            alert.textContent = String(message);
+            alertContainer.append(alert);
         }
     </script>
 </body>

@@ -1,12 +1,24 @@
-version: '3.8'
-
 services:
   natter-web-admin:
-    # build 指令会告诉 Docker Compose 使用当前目录下的 Dockerfile 来构建镜像
-    build: .
-    # 给容器起一个易于识别的名称
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
     container_name: natter-webui
-    # 设置网络模式为 host，这是解决 NAT 穿透问题的关键
-    network_mode: "host"
-    # 设置重启策略。unless-stopped 表示除非手动停止，否则容器总会自动重启
+    network_mode: host
     restart: unless-stopped
+    init: true
+    environment:
+      NATTER_DATA_DIR: /data
+      SECRET_KEY: "${NATTER_SECRET_KEY:?Set NATTER_SECRET_KEY in the env file}"
+      NATTER_SETUP_TOKEN: "${NATTER_SETUP_TOKEN:?Set NATTER_SETUP_TOKEN in the env file}"
+      NATTER_HTTPS: "${NATTER_HTTPS:-0}"
+      NATTER_PROXY_COUNT: "${NATTER_PROXY_COUNT:-0}"
+    volumes:
+      - natter-data:/data
+    # Required only for the iptables/nftables forwarding modes. The process
+    # itself still runs as the unprivileged natter user.
+    cap_add:
+      - NET_ADMIN
+
+volumes:
+  natter-data:

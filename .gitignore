@@ -25,6 +25,7 @@ MANIFEST
 venv/
 env/
 .venv/
+.env
 include/
 pip-selfcheck.json
 
