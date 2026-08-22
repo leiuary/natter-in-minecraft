@@ -2,6 +2,7 @@ import json
 import io
 import os
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import threading
@@ -271,6 +272,38 @@ class WebAppSecurityTests(unittest.TestCase):
                 (connection_id,),
             ).fetchone()
         self.assertEqual(saved, (4321, 123.5))
+
+    def test_process_log_writer_flushes_small_output_while_process_is_running(self):
+        log_file = os.path.join(webapp.app.config['LOG_DIR'], 'streaming.log')
+        process = subprocess.Popen(
+            [
+                sys.executable,
+                '-u',
+                '-c',
+                "import time; print('ready', flush=True); time.sleep(10)",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        writer = webapp.start_process_log_writer(process.stdout, log_file)
+
+        try:
+            content = ''
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                if os.path.exists(log_file):
+                    with open(log_file, encoding='utf-8') as handle:
+                        content = handle.read()
+                    if 'ready' in content:
+                        break
+                time.sleep(0.02)
+            self.assertIn('ready', content)
+            self.assertIsNone(process.poll())
+        finally:
+            if process.poll() is None:
+                process.terminate()
+            process.wait(timeout=2)
+            writer.join(timeout=2)
 
     def test_connection_start_is_serialized_per_connection(self):
         active = 0

@@ -564,9 +564,10 @@ def stream_process_output(output_pipe, log_file):
     )
     handler.setFormatter(logging.Formatter('%(message)s'))
     decoder = codecs.getincrementaldecoder('utf-8')(errors='replace')
+    read_available = getattr(output_pipe, 'read1', output_pipe.read)
     try:
         while True:
-            chunk = output_pipe.read(8192)
+            chunk = read_available(8192)
             if not chunk:
                 remainder = decoder.decode(b'', final=True)
                 if remainder:
