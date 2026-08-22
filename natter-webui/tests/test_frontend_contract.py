@@ -23,6 +23,16 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("textContent", javascript)
         self.assertIn("createElement", javascript)
 
+    def test_log_modal_auto_refreshes_only_while_open(self):
+        javascript = (STATIC / "index.js").read_text(encoding="utf-8-sig")
+
+        self.assertIn('const LOG_REFRESH_INTERVAL_MS = 2000;', javascript)
+        self.assertIn('addEventListener("shown.bs.modal", startLogAutoRefresh)', javascript)
+        self.assertIn('addEventListener("hidden.bs.modal"', javascript)
+        self.assertIn('refreshLog({ quiet: true })', javascript)
+        self.assertIn('window.clearInterval(logRefreshTimer)', javascript)
+        self.assertIn('if (!currentLogId || logRefreshPending) return;', javascript)
+
     def test_templates_follow_security_contract(self):
         index = (TEMPLATES / "index.html").read_text(encoding="utf-8-sig")
         login = (TEMPLATES / "login.html").read_text(encoding="utf-8-sig")

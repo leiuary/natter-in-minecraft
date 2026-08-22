@@ -52,7 +52,7 @@ cp .env.example .env
 docker compose --env-file .env -f docker/docker-compose.yml up -d --build
 ```
 
-Compose 使用 host 网络、`NET_ADMIN` 和 `/data` 命名卷。容器以非 root 用户运行；仅 `iptables`/`nft` 可通过受限 sudo 执行。数据库和日志保存在 `natter-data` 卷中。
+Compose 使用 host 网络、`NET_ADMIN` 和 `/data` 命名卷。容器以构建时自动分配 UID/GID 的非 root `natter` 系统用户运行；仅 `iptables`/`nft` 可通过受限 sudo 执行。数据库、日志和通知脚本依赖目录均归该用户所有。
 
 若使用 iptables/nftables 转发，宿主机必须启用 IPv4 转发，例如：
 

@@ -9,8 +9,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Keep the existing China-friendly TUNA mirror while retaining the Bookworm
-# suites supplied by the base image. Natter only receives sudo access to the
-# two network-rule tools it invokes.
+# suites supplied by the base image. The natter system user's UID/GID are
+# assigned by Debian during the build instead of being hard-coded.
 RUN set -eux; \
     sed -E -i \
         -e 's|https?://deb.debian.org/debian-security|https://mirrors.tuna.tsinghua.edu.cn/debian-security|g' \
@@ -19,13 +19,13 @@ RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends iptables nftables sudo; \
     rm -rf /var/lib/apt/lists/*; \
-    groupadd --gid 10001 natter; \
-    useradd --uid 10001 --gid natter --create-home --shell /usr/sbin/nologin natter; \
+    groupadd --system natter; \
+    useradd --system --gid natter --create-home --shell /usr/sbin/nologin natter; \
     printf '%s\n' 'natter ALL=(root) NOPASSWD: /usr/sbin/iptables, /usr/sbin/nft' \
         > /etc/sudoers.d/natter; \
     chmod 0440 /etc/sudoers.d/natter; \
     visudo -cf /etc/sudoers.d/natter; \
-    install -d -o natter -g natter /data
+    install -d -o natter -g natter /data /app/test /app/test/lib
 
 # The build context is natter-webui/, so the container uses the canonical
 # application sources shared with local execution.

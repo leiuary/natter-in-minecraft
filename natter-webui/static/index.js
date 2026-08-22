@@ -4,11 +4,15 @@ const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 const unsafeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const connectionList = document.getElementById("connections-list");
 const editModal = bootstrap.Modal.getOrCreateInstance(document.getElementById("editModal"));
-const logModal = bootstrap.Modal.getOrCreateInstance(document.getElementById("logModal"));
+const logModalElement = document.getElementById("logModal");
+const logModal = bootstrap.Modal.getOrCreateInstance(logModalElement);
 const changePasswordModal = bootstrap.Modal.getOrCreateInstance(document.getElementById("changePasswordModal"));
 const advancedParameterKeys = new Set(["q", "s", "h", "i", "r", "U", "v", "e"]);
+const LOG_REFRESH_INTERVAL_MS = 2000;
 let connectionsCache = [];
 let currentLogId = null;
+let logRefreshTimer = null;
+let logRefreshPending = false;
 
 document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("create-connection-button").addEventListener("click", showCreateModal);
@@ -24,6 +28,11 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("new-password").addEventListener("input", validatePasswordConfirmation);
     document.getElementById("confirm-new-password").addEventListener("input", validatePasswordConfirmation);
     connectionList.addEventListener("click", handleConnectionAction);
+    logModalElement.addEventListener("shown.bs.modal", startLogAutoRefresh);
+    logModalElement.addEventListener("hidden.bs.modal", () => {
+        stopLogAutoRefresh();
+        currentLogId = null;
+    });
     setParameterView("simple");
     loadConnections();
     window.setInterval(() => {
@@ -395,18 +404,43 @@ function showLog(id) {
     refreshLog();
 }
 
-async function refreshLog() {
-    if (!currentLogId) return;
+function startLogAutoRefresh() {
+    stopLogAutoRefresh();
+    logRefreshTimer = window.setInterval(() => {
+        if (!document.hidden) refreshLog({ quiet: true });
+    }, LOG_REFRESH_INTERVAL_MS);
+}
+
+function stopLogAutoRefresh() {
+    if (logRefreshTimer !== null) window.clearInterval(logRefreshTimer);
+    logRefreshTimer = null;
+}
+
+async function refreshLog(options = {}) {
+    if (!currentLogId || logRefreshPending) return;
+    const requestedLogId = currentLogId;
     const button = document.getElementById("refresh-log-button");
-    await withBusyButton(button, "加载中…", async () => {
+    const logContent = document.getElementById("log-content");
+    const loadLog = async () => {
         try {
-            const response = await apiFetch(`/api/connections/${currentLogId}/log`);
+            const response = await apiFetch(`/api/connections/${requestedLogId}/log`);
             const result = await responseJson(response);
-            document.getElementById("log-content").textContent = response.ok ? (result.log || "日志为空。") : `获取日志失败：${result.error || "未知错误"}`;
+            if (currentLogId !== requestedLogId) return;
+            const followsTail = logContent.scrollHeight - logContent.scrollTop - logContent.clientHeight < 40;
+            logContent.textContent = response.ok ? (result.log || "日志为空。") : `获取日志失败：${result.error || "未知错误"}`;
+            if (followsTail) logContent.scrollTop = logContent.scrollHeight;
         } catch (error) {
-            document.getElementById("log-content").textContent = `获取日志失败：${error.message}`;
+            if (currentLogId === requestedLogId) logContent.textContent = `获取日志失败：${error.message}`;
         }
-    });
+    };
+
+    logRefreshPending = true;
+    try {
+        if (options.quiet) await loadLog();
+        else await withBusyButton(button, "加载中…", loadLog);
+    } finally {
+        logRefreshPending = false;
+    }
 }
 
 async function checkPortUsage() {

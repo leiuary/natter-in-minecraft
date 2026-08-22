@@ -16,7 +16,7 @@ services:
     volumes:
       - natter-data:/data
     # Required only for the iptables/nftables forwarding modes. The process
-    # itself still runs as the unprivileged natter user.
+    # itself runs as the unprivileged natter system user.
     cap_add:
       - NET_ADMIN
 
