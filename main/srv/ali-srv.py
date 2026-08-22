@@ -24,6 +24,18 @@ record_id = '您的记录ID'  # 需要更新的记录ID
 script_dir = os.path.dirname(os.path.abspath(__file__))
 lib_dir = os.path.join(script_dir, 'lib')
 sys.path.insert(0, lib_dir)
+dependency_packages = (
+    'aliyun-python-sdk-core',
+    'aliyun-python-sdk-alidns',
+    'cryptography',
+    'cffi',
+)
+dependency_import_check = """
+from aliyunsdkcore.client import AcsClient
+from aliyunsdkalidns.request.v20150109 import UpdateDomainRecordRequest
+from aliyunsdkalidns.request.v20150109 import DescribeDomainRecordsRequest
+from aliyunsdkalidns.request.v20150109 import AddDomainRecordRequest
+"""
 
 # 自动检测并安装 pip 与依赖
 def _ensure_pip():
@@ -44,38 +56,39 @@ def _pip_install(target_dir, packages):
     if not _ensure_pip():
         print("pip 不可用，无法自动安装依赖。", file=sys.stderr)
         sys.exit(1)
-    cmd = [sys.executable, '-m', 'pip', 'install', '--upgrade', '--no-input',
+    cmd = [sys.executable, '-m', 'pip', 'install', '--upgrade',
+           '--force-reinstall', '--no-cache-dir', '--no-input',
            '--timeout', '600', '-i', 'https://mirrors.aliyun.com/pypi/simple/']
     if target_dir:
         cmd.extend(['--target', target_dir])
     subprocess.check_call(cmd + list(packages))
 
 def _ensure_deps():
-    missing = []
-    try:
-        import aliyunsdkcore  # noqa
-    except Exception:
-        missing.append("aliyun-python-sdk-core")
-    try:
-        import aliyunsdkalidns  # noqa
-    except Exception:
-        missing.append("aliyun-python-sdk-alidns")
-    if missing:
-        _pip_install(lib_dir, missing)
+    check_code = f"import sys; sys.path.insert(0, {lib_dir!r})\n{dependency_import_check}"
+    result = subprocess.run(
+        [sys.executable, '-c', check_code],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode == 0:
+        return
+
+    print("检测到阿里云 SDK 依赖缺失或与当前 Python 不兼容，正在重新安装。", file=sys.stderr)
+    _pip_install(lib_dir, dependency_packages)
+    result = subprocess.run(
+        [sys.executable, '-c', check_code],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"阿里云 SDK 依赖安装后仍无法导入：\n{result.stderr.strip()}")
 
 # 确保依赖可用后再导入
 _ensure_deps()
-try:
-    from aliyunsdkcore.client import AcsClient
-    from aliyunsdkalidns.request.v20150109 import UpdateDomainRecordRequest
-    from aliyunsdkalidns.request.v20150109 import DescribeDomainRecordsRequest
-    from aliyunsdkalidns.request.v20150109 import AddDomainRecordRequest
-except ImportError:
-    _ensure_deps()
-    from aliyunsdkcore.client import AcsClient
-    from aliyunsdkalidns.request.v20150109 import UpdateDomainRecordRequest
-    from aliyunsdkalidns.request.v20150109 import DescribeDomainRecordsRequest
-    from aliyunsdkalidns.request.v20150109 import AddDomainRecordRequest
+from aliyunsdkcore.client import AcsClient
+from aliyunsdkalidns.request.v20150109 import UpdateDomainRecordRequest
+from aliyunsdkalidns.request.v20150109 import DescribeDomainRecordsRequest
+from aliyunsdkalidns.request.v20150109 import AddDomainRecordRequest
 
 
 # 初始化阿里云客户端
